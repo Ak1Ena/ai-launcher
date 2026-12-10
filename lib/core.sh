@@ -410,7 +410,9 @@ _ai_run() {
 _ai_exec() (
   local c=$1; shift
   _ai_wrap_enable "${AI_WRAP_LAUNCH_ENTRY:-${AI_WRAP_ENTRY:-}}" "${AI_TEAM:-0}"
-  local run; run=$(< "${BASH_SOURCE[0]%core.sh}run.sh")
+  local f=${BASH_SOURCE[0]%core.sh}run.sh run
+  [ -r "$f" ] || { echo "ai: missing $f" >&2; return 1; }   # `bash -c ""` would exit 0
+  run=$(< "$f")
   if has caffeinate; then caffeinate -i bash -c "$run" ai "$c" "$@"
   else bash -c "$run" ai "$c" "$@"; fi
 )

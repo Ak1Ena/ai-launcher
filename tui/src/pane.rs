@@ -483,6 +483,25 @@ fn mouse_reported(mode: vt100::MouseProtocolMode, kind: MouseEventKind) -> bool 
 mod tests {
     use super::*;
 
+    /// The pane's text once it shows `want`, or after 10 seconds. Ends the pane.
+    fn screen_after(pane: &mut Pane, want: &str) -> String {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut text = String::new();
+        while !text.contains(want) && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            text = pane.screen.lock().unwrap().screen().contents();
+        }
+        pane.kill();
+        text
+    }
+
+    #[test]
+    fn saved_command_gets_its_args_through_run_sh() {
+        let mut pane = Pane::spawn("echo hi", &["a b".to_string()], &[], 24, 80).unwrap();
+        let text = screen_after(&mut pane, "hi a b");
+        assert!(text.contains("hi a b"), "{text}");
+    }
+
     #[cfg(unix)] // lib/run.sh leaves Windows as it was
     #[test]
     fn saved_command_can_be_a_shell_alias() {
@@ -502,13 +521,7 @@ mod tests {
             ("FROM_TUI".to_string(), Some("env-ok".to_string())),
         ];
         let mut pane = Pane::spawn("myalias", &["a b".to_string()], &env, 24, 80).unwrap();
-        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        let mut text = String::new();
-        while !text.contains("alias-ok env-ok a b") && std::time::Instant::now() < end {
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            text = pane.screen.lock().unwrap().screen().contents();
-        }
-        pane.kill();
+        let text = screen_after(&mut pane, "alias-ok env-ok a b");
         std::fs::remove_dir_all(home).unwrap();
         assert!(text.contains("alias-ok env-ok a b"), "{text}");
     }

@@ -38,6 +38,15 @@ ok "PATH command skips the rc"       '[ "$(sh_exec "FOO=1 printf %s" hi)" = hi ]
 ok "other shells keep command not found" '! SHELL=/bin/sh _ai_exec myalias >/dev/null 2>&1'
 ok "windows keeps command not found" '( uname() { echo MINGW64_NT-10.0; }; export -f uname; ! sh_exec myalias >/dev/null )'
 rm "$HOME/.bashrc"
+if has zsh; then
+  mkdir -p "$T/zdot"
+  printf "alias zalias='echo zsh-ok'\nPATH=/rc/first:\$PATH\nalias firstpath='printenv PATH | cut -d: -f1'\n" > "$T/zdot/.zshrc"
+  zlast() { ZDOTDIR=$T/zdot SHELL=$(command -v zsh) _ai_exec "$@" 2>/dev/null </dev/null | tail -1; }
+  ok "zsh alias runs with its args"    '[ "$(zlast zalias "a b" c)" = "zsh-ok a b c" ]'
+  ok "zsh rc PATH stays behind the wrap shim" '[ "$(AI_WRAP_ENTRY=x PATH="$T/w/shim:$PATH" zlast firstpath)" = "$T/w/shim" ]'
+fi
+mkdir -p "$T/norun" && cp "$REPO/lib/core.sh" "$T/norun/"
+ok "missing run.sh fails loudly" '! err=$( . "$T/norun/core.sh"; _ai_wrap_enable() { :; }; _ai_exec true 2>&1 ) && [[ $err == *"missing "*run.sh ]]'
 
 # ── rows ──
 echo '{"oauthAccount":{"emailAddress":"one@example.com"}}' > "$CLA_ROOT/one/.claude.json"

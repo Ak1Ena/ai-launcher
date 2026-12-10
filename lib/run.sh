@@ -1,5 +1,6 @@
 # Runs a saved launch command: `bash -c "$(<run.sh)" ai <command> [args]`. Shared with the TUI (embedded).
 # A command bash cannot find is likely an alias or function from the user's shell rc, so that shell runs it.
+# Only the first word is resolved: if bash finds it, a later alias (after `|` or `&&`) is not; if not, your rc loads first.
 c=$1; shift
 w=
 set -f
