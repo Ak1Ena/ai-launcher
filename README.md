@@ -202,7 +202,7 @@ ai add aider "aider --model sonnet" "Aider"
 ai edit claude "claude --model opus"
 ```
 
-Agents are saved in `~/.config/ai-launcher/providers`, one per line as `name<TAB>command<TAB>label`. On first run, the file is filled with the agents you have installed. A command runs like a shell alias, so quotes and `VAR=value` prefixes work.
+Agents are saved in `~/.config/ai-launcher/providers`, one per line as `name<TAB>command<TAB>label`. On first run, the file is filled with the agents you have installed. A command runs like a shell alias, so quotes and `VAR=value` prefixes work. Aliases and functions from your zsh or bash rc work too (not on Windows). Only the first word is checked: if it is not found, your interactive rc is loaded first and your shell runs the command; if it is found, an alias later in the command (after a pipe or `&&`) does not work, so use a command on your PATH there.
 
 ### Several Claude accounts
 
