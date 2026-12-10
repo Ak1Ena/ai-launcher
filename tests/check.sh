@@ -25,6 +25,20 @@ ok "unknown provider -> default command" '[ "$(_ai_cmd nope nope)" = nope ]'
 ok "command keeps quoted words" '[ "$(_ai_exec "printf \"%s|\" \"a b\"" c)" = "a b|c|" ]'
 ok "command can set env vars"   '[ "$(_ai_exec "FOO=1 bash -c \"echo \\\$FOO\"")" = 1 ]'
 
+printf "alias myalias='echo alias-ok'\nmyfn() { echo fn-ok \"\$@\"; }\necho rc-loaded\n" > "$HOME/.bashrc"
+sh_exec() { SHELL=/bin/bash _ai_exec "$@" 2>/dev/null </dev/null; }
+last() { sh_exec "$@" | tail -1; }   # a system bashrc may print first
+ok "command can be a shell alias"    '[ "$(last myalias "a b" c)" = "alias-ok a b c" ]'
+ok "alias can follow VAR=value"      '[ "$(last "FOO=1 myalias" x)" = "alias-ok x" ]'
+ok "command can be a shell function" '[ "$(last myfn x)" = "fn-ok x" ]'
+printf "PATH=/rc/first:\$PATH\nalias firstpath='printenv PATH | cut -d: -f1'\n" >> "$HOME/.bashrc"
+ok "rc PATH stays behind the wrap shim" '[ "$(AI_WRAP_ENTRY=x PATH="$T/w/shim:$PATH" sh_exec firstpath | tail -1)" = "$T/w/shim" ]'
+ok "no wrap: the rc PATH wins"          '[ "$(sh_exec firstpath | tail -1)" = /rc/first ]'
+ok "PATH command skips the rc"       '[ "$(sh_exec "FOO=1 printf %s" hi)" = hi ]'
+ok "other shells keep command not found" '! SHELL=/bin/sh _ai_exec myalias >/dev/null 2>&1'
+ok "windows keeps command not found" '( uname() { echo MINGW64_NT-10.0; }; export -f uname; ! sh_exec myalias >/dev/null )'
+rm "$HOME/.bashrc"
+
 # ── rows ──
 echo '{"oauthAccount":{"emailAddress":"one@example.com"}}' > "$CLA_ROOT/one/.claude.json"
 echo "{\"saved_at\":$now,\"rate_limits\":{\"five_hour\":{\"used_percentage\":34,\"resets_at\":$((now+3600))},\"seven_day\":{\"used_percentage\":95,\"resets_at\":$((now+86400))}}}" > "$CLA_ROOT/one/usage/usage.json"

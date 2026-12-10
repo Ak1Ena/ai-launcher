@@ -127,6 +127,9 @@ impl vt100::Callbacks for Replies {
     }
 }
 
+/// Shared with the bash launcher, so both run saved commands the same way.
+const RUN_SH: &str = include_str!("../../lib/run.sh");
+
 pub type Screen = Arc<Mutex<vt100::Parser<Replies>>>;
 
 pub struct Pane {
@@ -138,8 +141,8 @@ pub struct Pane {
 }
 
 impl Pane {
-    /// Runs `bash -c '<command> "$@"' ai <args>`: the saved command is the user's own shell
-    /// string, as in the bash launcher.
+    /// Runs `bash -c '<command> "$@"' ai <args>` through `lib/run.sh`: the saved command is the
+    /// user's own shell string, as in the bash launcher.
     pub fn spawn(
         command: &str,
         args: &[String],
@@ -155,8 +158,9 @@ impl Pane {
         })?;
         let mut cmd = CommandBuilder::new("bash");
         cmd.arg("-c");
-        cmd.arg(format!("{command} \"$@\""));
+        cmd.arg(RUN_SH);
         cmd.arg("ai");
+        cmd.arg(command);
         cmd.args(args);
         cmd.cwd(std::env::current_dir()?);
         cmd.env("TERM", "xterm-256color");
@@ -478,6 +482,36 @@ fn mouse_reported(mode: vt100::MouseProtocolMode, kind: MouseEventKind) -> bool 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)] // lib/run.sh leaves Windows as it was
+    #[test]
+    fn saved_command_can_be_a_shell_alias() {
+        let home = std::env::temp_dir().join(format!("ai-alias-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(
+            home.join(".bashrc"),
+            "alias myalias='echo alias-ok $FROM_TUI'\n",
+        )
+        .unwrap();
+        let env = [
+            (
+                "HOME".to_string(),
+                Some(home.to_string_lossy().into_owned()),
+            ),
+            ("SHELL".to_string(), Some("/bin/bash".to_string())),
+            ("FROM_TUI".to_string(), Some("env-ok".to_string())),
+        ];
+        let mut pane = Pane::spawn("myalias", &["a b".to_string()], &env, 24, 80).unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut text = String::new();
+        while !text.contains("alias-ok env-ok a b") && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            text = pane.screen.lock().unwrap().screen().contents();
+        }
+        pane.kill();
+        std::fs::remove_dir_all(home).unwrap();
+        assert!(text.contains("alias-ok env-ok a b"), "{text}");
+    }
 
     #[test]
     fn wrap_environment_only_exists_for_enabled_declarations() {

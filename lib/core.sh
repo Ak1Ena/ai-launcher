@@ -406,9 +406,11 @@ _ai_run() {
 # Run a saved command string plus extra args. The string is the user's own config (like a
 # shell alias), so a shell parses it: quotes and env prefixes work.
 # On macOS caffeinate keeps the machine awake while the agent runs.
+# lib/run.sh also runs aliases and functions from the user's shell rc.
 _ai_exec() (
   local c=$1; shift
   _ai_wrap_enable "${AI_WRAP_LAUNCH_ENTRY:-${AI_WRAP_ENTRY:-}}" "${AI_TEAM:-0}"
-  if has caffeinate; then caffeinate -i bash -c "$c"' "$@"' ai "$@"
-  else bash -c "$c"' "$@"' ai "$@"; fi
+  local run; run=$(< "${BASH_SOURCE[0]%core.sh}run.sh")
+  if has caffeinate; then caffeinate -i bash -c "$run" ai "$c" "$@"
+  else bash -c "$run" ai "$c" "$@"; fi
 )
